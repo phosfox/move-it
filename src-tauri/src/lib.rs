@@ -1,8 +1,9 @@
-use std::sync::Arc;
 use serde::Serialize;
-use tauri::{Emitter, Manager, State, WindowEvent};
+use std::sync::Arc;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Manager, State, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Mutex;
 
 const TRAY_ID: &str = "main";
@@ -41,6 +42,46 @@ fn update_tray_title(app: &tauri::AppHandle, remaining: u64, running: bool, paus
             None
         };
         let _ = tray.set_title(title);
+    }
+}
+
+fn send_tauri_notification(app: &tauri::AppHandle, title: &str, body: &str) -> Result<(), String> {
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|err| err.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn send_linux_notification(title: &str, body: &str) -> Result<(), String> {
+    let status = std::process::Command::new("notify-send")
+        .arg("--app-name=move-it")
+        .arg("--icon=move-it")
+        .arg(title)
+        .arg(body)
+        .status()
+        .map_err(|err| err.to_string())?;
+
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("notify-send exited with status {status}"))
+    }
+}
+
+fn send_timer_finished_notification(app: &tauri::AppHandle) {
+    let title = "Zeit aufstehen!";
+    let body = "Tritt auf der Stelle oder mach eine kurze Pause.";
+
+    #[cfg(target_os = "linux")]
+    if send_linux_notification(title, body).is_ok() {
+        return;
+    }
+
+    if let Err(err) = send_tauri_notification(app, title, body) {
+        eprintln!("Failed to send notification: {err}");
     }
 }
 
@@ -104,6 +145,7 @@ async fn start_background_timer(
             update_tray_title(&app_clone, remaining, running, paused);
 
             if remaining == 0 {
+                send_timer_finished_notification(&app_clone);
                 let _ = app_clone.emit("timer-finished", ());
                 // Timer anhalten, kein automatischer Neustart
                 let mut timer = timer_clone.lock().await;

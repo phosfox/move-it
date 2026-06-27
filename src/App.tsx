@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { ensureNotificationPermission, notify } from "./notifications";
+import { ensureNotificationPermission } from "./notifications";
 import "./App.css";
 
 interface TickPayload {
@@ -78,9 +78,10 @@ function App() {
       setIsPaused(p.is_paused);
     }).then((un) => (unlistenTick.current = un));
 
-    // Auf Timer-Ende hören -> Benachrichtigung
+    // Auf Timer-Ende hören; die Benachrichtigung sendet der Rust-Backend-Timer.
     listen("timer-finished", () => {
-      notify("Zeit aufstehen!", "Tritt auf der Stelle oder mach eine kurze Pause.");
+      setIsRunning(false);
+      setIsPaused(false);
     }).then((un) => (unlistenFinished.current = un));
 
     return () => {
