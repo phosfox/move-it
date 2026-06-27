@@ -1,13 +1,20 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "Standardberechtigungen für den Timer",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
     "opener:default",
-    "notification:default"
+    "notification:allow-notify",
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:event:default",
+    "core:tray:default",
+    "core:tray:allow-set-title"
   ]
 }
